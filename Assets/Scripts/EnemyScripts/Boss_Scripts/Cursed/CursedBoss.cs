@@ -1,8 +1,7 @@
-using Unity.VisualScripting;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.U2D.IK;
-using static UnityEditor.ShaderGraph.Internal.KeywordDependentCollection;
 
 public class CursedBoss : BaseBoss
 {
@@ -15,13 +14,14 @@ public class CursedBoss : BaseBoss
     private BossState currentState = BossState.PremadeAttacks;
 
     [Header("Movement")]
-    [SerializeField]private float moveSpeed = 3f;
-    [SerializeField]private float turnSpeed = 40f;
+    [SerializeField] private float moveSpeed = 3f;
+    [SerializeField] private float turnSpeed = 40f;
     [SerializeField] private float tooCloseRange = 15f;
     [SerializeField] private float sideTurnRange = 6f;
     [SerializeField] private float trackingTurnRange = 3f;
     [SerializeField] private float tentacleTrackingSpeed = 5f;
-    [SerializeField] private float trackingReachDistance = 0.5f;
+    [SerializeField] private float trackingReachDistance = 0.5f; 
+
     private bool tentacleReachedPlayer;
 
     [Header("Animation")]
@@ -60,14 +60,28 @@ public class CursedBoss : BaseBoss
     [SerializeField] private CCDSolver2D lmSolver;
     [SerializeField] private CCDSolver2D lbSolver;
 
+    [Header("Tentacle Tip Bones")]
+    [SerializeField] private Transform rtTipBone;
+    [SerializeField] private Transform rmTipBone;
+    [SerializeField] private Transform rbTipBone;
+    [SerializeField] private Transform ltTipBone;
+    [SerializeField] private Transform lmTipBone;
+    [SerializeField] private Transform lbTipBone;
+
+    private Transform[] tentacleTipBones;
     private CCDSolver2D[] tentacleSolvers;
     private Transform[] tentacleTargets;
     private int activeTentacleIndex = -1;
+    private Transform[] tentacleTargetParents;
+    private Vector3[] targetLocalPositions;
+    private Quaternion[] targetLocalRotations;
+    private Vector3 trackingStartPosition;
 
     [Header("Damage settings")]
     [SerializeField] private int tentacleDamage = 15;
 
     private PlayerHealth playerHealth;
+    private PlayerMovement playerMovement;
     private bool[] tentacleHitPlayer = new bool[6];
 
 
@@ -88,6 +102,18 @@ public class CursedBoss : BaseBoss
 
         tentacleTargets = new Transform[] { rtTarget, rmTarget, rbTarget, ltTarget, lmTarget, lbTarget };
         tentacleSolvers = new CCDSolver2D[] { rtSolver, rmSolver, rbSolver, ltSolver, lmSolver, lbSolver };
+        tentacleTipBones = new Transform[] { rtTipBone, rmTipBone, rbTipBone, ltTipBone, lmTipBone, lbTipBone };
+
+        tentacleTargetParents = new Transform[tentacleTargets.Length];
+        targetLocalPositions = new Vector3[tentacleTargets.Length];
+        targetLocalRotations = new Quaternion[tentacleTargets.Length];
+
+        for(int i = 0; i < tentacleTargets.Length; i++)
+        {
+            tentacleTargetParents[i] = tentacleTargets[i].parent;
+            targetLocalPositions[i] = tentacleTargets[i].localPosition;
+            targetLocalRotations[i] = tentacleTargets[i].localRotation;
+        }
 
         foreach (BoxCollider2D col in rtColliders)
         {
@@ -114,7 +140,8 @@ public class CursedBoss : BaseBoss
             col.enabled = false;
         }
 
-        SetPlayer(FindFirstObjectByType<PlayerMovement>().transform);
+        playerMovement = FindFirstObjectByType<PlayerMovement>();
+        SetPlayer(playerMovement.transform);
         //-----------------------------------------------------------------------------------------------------------Remove this line after testing
         TestTentacleSelection();
     }
@@ -155,9 +182,20 @@ public class CursedBoss : BaseBoss
         Debug.Log($"Closest tentacle index: " + GetTriggerName(index));
     }
 
+    private void GrabPlayer()
+    {
+        Transform tipBone = tentacleTipBones[activeTentacleIndex];
+
+        player.SetParent(tipBone, true);
+        playerMovement.enabled = false;
+        player.transform.position = new Vector3(tipBone.position.x, tipBone.position.y, player.transform.position.z);
+        player.transform.rotation = transform.localRotation;
+        Debug.Log("Attaching player to: " + tipBone.name);
+    }
+
     private void ActivateTentacleSolver(int index)
     {
-        for(int i = 0; i < tentacleSolvers.Length; i++)
+        for (int i = 0; i < tentacleSolvers.Length; i++)
         {
             tentacleSolvers[i].weight = (i == index) ? 1f : 0f;
         }
@@ -178,12 +216,29 @@ public class CursedBoss : BaseBoss
 
         int closestTentacle = GetClosestTentacle();
 
+        Transform target = tentacleTargets[closestTentacle];
+        target.SetParent(null, true);
+
+        trackingStartPosition = target.position;
+
         ActivateTentacleSolver(closestTentacle);
     }
 
     public void StopPlayerTracking()
     {
+        int index = activeTentacleIndex;
+
         DeactivateTentacleSolvers();
+
+        if (index != -1)
+        {
+            Transform target = tentacleTargets[index];
+
+            target.SetParent(tentacleTargetParents[index], false);
+            target.localPosition = targetLocalPositions[index];
+            target.localRotation = targetLocalRotations[index];
+        }
+
         ChangeState(BossState.PremadeAttacks);
     }
 
@@ -192,11 +247,11 @@ public class CursedBoss : BaseBoss
         int closestIndex = 0;
         float closestDistance = Mathf.Infinity;
 
-        for(int i = 0; i< tentacleTargets.Length; i++)
+        for (int i = 0; i < tentacleTargets.Length; i++)
         {
             float distance = Vector2.Distance(tentacleTargets[i].position, player.position);
 
-            if(distance < closestDistance)
+            if (distance < closestDistance)
             {
                 closestDistance = distance;
                 closestIndex = i;
@@ -206,19 +261,24 @@ public class CursedBoss : BaseBoss
     }
     private void UpdateTrackedTentacle()
     {
-        if (activeTentacleIndex == -1 || tentacleReachedPlayer)
+        if (activeTentacleIndex == -1)
             return;
 
         Transform target = tentacleTargets[activeTentacleIndex];
 
-        target.position = Vector3.MoveTowards(target.position, player.position, tentacleTrackingSpeed * Time.deltaTime);
+        Vector3 desiredPosition = Vector3.MoveTowards(target.position, player.position, tentacleTrackingSpeed * Time.deltaTime);
+
+        target.position = trackingStartPosition + Vector3.ClampMagnitude(desiredPosition - trackingStartPosition, 10f);
 
         float distance = Vector2.Distance(target.position, player.position);
 
-        if (distance <= trackingReachDistance)
+        bool reachedPlayer = distance <= trackingReachDistance;
+        bool reachedMaxReach = Vector2.Distance(target.position, trackingStartPosition) >= 9.9f;
+
+        if (!tentacleReachedPlayer && (reachedPlayer || reachedMaxReach))
         {
             tentacleReachedPlayer = true;
-            Debug.Log("Tentacle reached player!");
+            GrabPlayer();
         }
     }
 

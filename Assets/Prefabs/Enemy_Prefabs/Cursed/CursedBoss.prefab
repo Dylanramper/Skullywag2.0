@@ -4944,6 +4944,12 @@ MonoBehaviour:
   ltSolver: {fileID: 8292243667130174220}
   lmSolver: {fileID: 5253060777611465749}
   lbSolver: {fileID: 657671976425924676}
+  rtTipBone: {fileID: 8969089405479125133}
+  rmTipBone: {fileID: 5212172843030268626}
+  rbTipBone: {fileID: 6425008273345663715}
+  ltTipBone: {fileID: 7875889908157291361}
+  lmTipBone: {fileID: 4962201936915208223}
+  lbTipBone: {fileID: 2223545752283081978}
   tentacleDamage: 15
 --- !u!4 &5820492192777568318 stripped
 Transform:
