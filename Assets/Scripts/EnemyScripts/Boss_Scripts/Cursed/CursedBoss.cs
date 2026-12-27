@@ -15,7 +15,7 @@ public class CursedBoss : BaseBoss
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 3f;
-    [SerializeField] private float turnSpeed = 40f;
+    [SerializeField] private float turnSpeed = 20f;
     [SerializeField] private float tooCloseRange = 15f;
     [SerializeField] private float sideTurnRange = 6f;
     [SerializeField] private float trackingTurnRange = 3f;
@@ -51,6 +51,17 @@ public class CursedBoss : BaseBoss
     [SerializeField] private Transform ltTarget;
     [SerializeField] private Transform lmTarget;
     [SerializeField] private Transform lbTarget;
+
+    //----------------------------------------------------------------------------------------------------------------Add the other reach linmits
+    [Header("Tentacle Reach Limits")]
+    [SerializeField] private Transform rtReachLimit;
+    [SerializeField] private Transform rmReachLimit;
+    [SerializeField] private Transform rbReachLimit;
+    [SerializeField] private Transform ltReachLimit;
+    [SerializeField] private Transform lmReachLimit;
+    [SerializeField] private Transform lbReachLimit;
+
+    private Transform[] tentacleReachLimits;
 
     [Header("Tentacle IK Solvers")]
     [SerializeField] private CCDSolver2D rtSolver;
@@ -103,6 +114,9 @@ public class CursedBoss : BaseBoss
         tentacleTargets = new Transform[] { rtTarget, rmTarget, rbTarget, ltTarget, lmTarget, lbTarget };
         tentacleSolvers = new CCDSolver2D[] { rtSolver, rmSolver, rbSolver, ltSolver, lmSolver, lbSolver };
         tentacleTipBones = new Transform[] { rtTipBone, rmTipBone, rbTipBone, ltTipBone, lmTipBone, lbTipBone };
+
+        //----------------------------------------------------------------------------------------------------------------Add the other reach linmits
+        tentacleReachLimits = new Transform[] { rtReachLimit, rtReachLimit, rbReachLimit, ltReachLimit, lmReachLimit, lbReachLimit };
 
         tentacleTargetParents = new Transform[tentacleTargets.Length];
         targetLocalPositions = new Vector3[tentacleTargets.Length];
@@ -259,28 +273,37 @@ public class CursedBoss : BaseBoss
         }
         return closestIndex;
     }
+
     private void UpdateTrackedTentacle()
     {
         if (activeTentacleIndex == -1)
             return;
 
         Transform target = tentacleTargets[activeTentacleIndex];
+        Transform reachLimit = tentacleReachLimits[activeTentacleIndex];
 
-        Vector3 desiredPosition = Vector3.MoveTowards(target.position, player.position, tentacleTrackingSpeed * Time.deltaTime);
+        // Move the target toward the player.
+        target.position = Vector3.MoveTowards(target.position, player.position, tentacleTrackingSpeed * Time.deltaTime);
 
-        target.position = trackingStartPosition + Vector3.ClampMagnitude(desiredPosition - trackingStartPosition, 10f);
+        // Check whether the target has passed the reach limit.
+        Vector2 direction = reachLimit.right;
+        Vector2 offset = target.position - reachLimit.position;
 
+        if (Vector2.Dot(offset, direction) > 0)
+        {
+            target.position = reachLimit.position;
+        }
+
+        // Only grab the player if the target actually reaches them.
         float distance = Vector2.Distance(target.position, player.position);
 
-        bool reachedPlayer = distance <= trackingReachDistance;
-        bool reachedMaxReach = Vector2.Distance(target.position, trackingStartPosition) >= 9.9f;
-
-        if (!tentacleReachedPlayer && (reachedPlayer || reachedMaxReach))
+        if (!tentacleReachedPlayer && distance <= trackingReachDistance)
         {
             tentacleReachedPlayer = true;
             GrabPlayer();
         }
     }
+
 
     private void DeactivateTentacleSolvers()
     {

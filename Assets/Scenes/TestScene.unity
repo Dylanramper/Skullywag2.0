@@ -13893,7 +13893,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 535886001860467511, guid: eb9e90661ad2da242b820c0c03a02854, type: 3}
       propertyPath: turnSpeed
-      value: 40
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 535886001860467511, guid: eb9e90661ad2da242b820c0c03a02854, type: 3}
       propertyPath: tooCloseRange
@@ -13901,11 +13901,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4657904379793886249, guid: eb9e90661ad2da242b820c0c03a02854, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -5.796211
+      value: -21.19
       objectReference: {fileID: 0}
     - target: {fileID: 4657904379793886249, guid: eb9e90661ad2da242b820c0c03a02854, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -5.436829
+      value: -15.63
       objectReference: {fileID: 0}
     - target: {fileID: 4657904379793886249, guid: eb9e90661ad2da242b820c0c03a02854, type: 3}
       propertyPath: m_LocalPosition.z

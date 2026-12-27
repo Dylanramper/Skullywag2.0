@@ -44,7 +44,7 @@ public class CurrencyManager : MonoBehaviour
         Debug.Log($"Added {amount} coins. Total coins: {currentCoins}");
     }
 
-    //Remove coins form player's total, returns true if successful, false if not enough coins
+    //Remove coins from player's total, returns true if successful, false if not enough coins
     public bool SpendCoins(int amount)
     {
         if(amount <= 0)
@@ -66,7 +66,7 @@ public class CurrencyManager : MonoBehaviour
         return true;
     }
 
-    //Returns an amount that is grater than the required cost
+    //Returns an amount that is greater than the required cost
     public bool HasEnoughCoins(int amount)
     {
         return currentCoins >= amount;
