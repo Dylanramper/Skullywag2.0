@@ -118,7 +118,7 @@ public class EnemySpawner : MonoBehaviour
         if (enemyCountText == null) return;
 
         int alive = activeEnemies.Count;
-        enemyCountText.text = alive + " / " + totalEnemiesThisWave;
+        enemyCountText.text = alive.ToString();
 
         enemyCountText.gameObject.SetActive(waveInProgress);
     }
